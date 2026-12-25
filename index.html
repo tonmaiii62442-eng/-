@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตัวคิดแต้มไพ่แคง (Kaeng Scorekeeper)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Noto Sans Thai', 'Prompt', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', 'Prompt', 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.2) 0%, rgba(6, 36, 28, 0.94) 48%, #040c0a 100%);
+      min-height: 100vh;
+      color: #f8fafc;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="antialiased pb-12">
+  <div class="max-w-3xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- Header -->
+    <header class="rounded-3xl bg-slate-950/85 border border-emerald-400/25 backdrop-blur-md p-4 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl text-emerald-300 font-extrabold">
+          ♠
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold text-white">วงไพ่แคง</h1>
+            <span id="stakeBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-300/35">
+              ตาละ 5 • ไหล 5
+            </span>
+          </div>
+          <p class="text-xs text-slate-300">ยอดรวมล้วน กดเองทั้งวง • แชร์ลิงก์เข้าวงได้</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick="openArrangeModal()"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 transition"
+        >
+          + สมาชิก
+        </button>
+        <button
+          type="button"
+          onclick="copyCircleLink()"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 transition"
+        >
+          คัดลอกลิงก์วง
+        </button>
+        <button
+          type="button"
+          onclick="openSettingsModal()"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/10 transition"
+        >
+          ตั้งค่าวง
+        </button>
+        <button
+          type="button"
+          onclick="undoLastAction()"
+          id="undoBtn"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 transition disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          ย้อนกลับ
+        </button>
+        <button
+          type="button"
+          onclick="openResetModal()"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-950/75 hover:bg-rose-900 text-rose-200 border border-rose-500/35 transition"
+        >
+          ล้างยอด
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast -->
+    <div id="toastBanner" class="hidden rounded-2xl bg-emerald-500/20 border border-emerald-400/45 px-4 py-2.5 text-xs sm:text-sm text-emerald-100 font-medium text-center"></div>
+
+    <!-- Circular Seat Lock ("ซ้ายมือเราคือใคร") -->
+    <section class="rounded-3xl bg-slate-950/75 border border-emerald-400/20 p-4 space-y-3 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-white">ผังที่นั่งในวง</h2>
+          <p class="text-xs text-slate-300">
+            ติ๊กเลือกคนในวงตอนนี้ แล้วล็อกว่า <span class="text-amber-300 font-bold">ซ้ายมือเราคือใคร</span>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            id="swapModeBtn"
+            type="button"
+            onclick="toggleSwapMode()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-300/35 transition"
+          >
+            สลับที่นั่ง
+          </button>
+          <button
+            type="button"
+            onclick="openArrangeModal()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 transition"
+          >
+            จัดที่นั่ง
+          </button>
+          <button
+            type="button"
+            onclick="rotateSeats()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-200 border border-white/10 transition"
+          >
+            หมุนวง ↻
+          </button>
+          <button
+            type="button"
+            onclick="switchLeftRightNeighbors()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-200 border border-sky-400/35 transition"
+          >
+            สวิตซ้าย-ขวา
+          </button>
+        </div>
+      </div>
+      <p id="swapModeBanner" class="hidden text-xs font-bold text-amber-200 bg-amber-400/15 border border-amber-300/40 rounded-xl px-3 py-2">
+        โหมดสลับที่นั่ง: แตะชิปหรือการ์ด 2 คนเพื่อสลับตำแหน่งกัน
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="rounded-2xl bg-slate-900/85 border border-white/10 p-3 flex items-center justify-between gap-3">
+          <span class="text-xs text-slate-300 font-semibold">ที่นั่งของเรา</span>
+          <button
+            id="mySeatPickerBtn"
+            type="button"
+            onclick="openChoicePicker('mySeat')"
+            class="bg-slate-950 border border-emerald-400/35 hover:border-emerald-300 rounded-xl px-3 py-1.5 text-sm font-bold text-white flex items-center gap-2 transition active:scale-95"
+          >
+            <span id="mySeatPickerLabel">-</span>
+            <span class="text-emerald-300 text-xs">▾</span>
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/85 border border-amber-300/30 p-3 flex items-center justify-between gap-3">
+          <span class="text-xs text-amber-200 font-semibold">ซ้ายมือเราคือใคร (ล็อก)</span>
+          <button
+            id="leftNeighborPickerBtn"
+            type="button"
+            onclick="openChoicePicker('leftNeighbor')"
+            class="bg-slate-950 border border-amber-300/45 hover:border-amber-200 rounded-xl px-3 py-1.5 text-sm font-bold text-amber-200 flex items-center gap-2 transition active:scale-95"
+          >
+            <span id="leftNeighborPickerLabel">-</span>
+            <span class="text-amber-300 text-xs">▾</span>
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/85 border border-indigo-300/30 p-3 flex items-center justify-between gap-3 sm:col-span-2">
+          <span class="text-xs text-indigo-200 font-semibold">ขวามือเราคือใคร (ล็อก)</span>
+          <button
+            id="rightNeighborPickerBtn"
+            type="button"
+            onclick="openChoicePicker('rightNeighbor')"
+            class="bg-slate-950 border border-indigo-300/45 hover:border-indigo-200 rounded-xl px-3 py-1.5 text-sm font-bold text-indigo-200 flex items-center gap-2 transition active:scale-95"
+          >
+            <span id="rightNeighborPickerLabel">-</span>
+            <span class="text-indigo-300 text-xs">▾</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 pt-1">
+        <div class="flex items-center justify-between text-[11px] text-slate-300">
+          <span id="activeCircleCount">อยู่ในวง 3 คน</span>
+          <span>แตะชื่อเพื่อสลับเข้า/ออกวง (อย่างน้อย 2 คน)</span>
+        </div>
+        <div id="circleMemberPicker" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+
+      <div id="seatRingChips" class="flex flex-wrap items-center gap-2 pt-1"></div>
+    </section>
+
+    <!-- Totals-Only Scoreboard -->
+    <section class="rounded-3xl bg-slate-950/75 border border-emerald-400/20 p-4 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-extrabold text-white">ยอดรวมแต่ละคน</h2>
+        <span id="activeSeatHint" class="text-xs text-emerald-300 font-semibold"></span>
+      </div>
+      <div id="scoreSummaryStrip" class="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900/80 border border-white/10 px-3 py-2 text-xs"></div>
+      <div id="totalsBoard" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+    </section>
+
+    <!-- Fast Action Controls -->
+    <section class="rounded-3xl bg-emerald-950/65 border border-emerald-300/25 p-4 sm:p-5 space-y-4 shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-white">
+            ปุ่มกดของ <span id="actionTargetName" class="text-amber-300">-</span>
+          </h2>
+          <p id="actionNeighborSub" class="text-xs text-emerald-100/80"></p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="quickAdjust(-10)" class="px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-rose-400/35 text-rose-300 font-mono font-extrabold text-sm">-10</button>
+          <button type="button" onclick="quickAdjust(-5)" class="px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-rose-400/35 text-rose-300 font-mono font-extrabold text-sm">-5</button>
+          <button type="button" onclick="quickAdjust(5)" class="px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-emerald-400/35 text-emerald-300 font-mono font-extrabold text-sm">+5</button>
+          <button type="button" onclick="quickAdjust(10)" class="px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-900 border border-emerald-400/35 text-emerald-300 font-mono font-extrabold text-sm">+10</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <button
+          type="button"
+          onclick="triggerFlow()"
+          class="py-4 px-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/50 text-sky-100 font-extrabold text-base shadow-lg transition active:scale-95"
+        >
+          ไหล
+        </button>
+        <button
+          type="button"
+          onclick="triggerGotFlowed()"
+          class="py-4 px-3 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-300/50 text-indigo-100 font-extrabold text-base shadow-lg transition active:scale-95"
+        >
+          โดนไหล
+        </button>
+        <button
+          type="button"
+          onclick="openKaengModal()"
+          class="py-4 px-3 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-slate-950 font-extrabold text-base shadow-lg transition active:scale-95"
+        >
+          แคง
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <input
+          id="manualDeltaInput"
+          type="number"
+          inputmode="numeric"
+          placeholder="บวกลบยอดเอง เช่น -12 หรือ 20"
+          class="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-950/85 border border-white/15 text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+        />
+        <button
+          type="button"
+          onclick="applyManualDelta()"
+          class="px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm active:scale-95"
+        >
+          อัปเดตยอด
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Kaeng Showdown Popup -->
+  <div id="kaengModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-amber-300/40 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">
+          แคง — <span id="kaengPlayerName" class="text-amber-300">-</span>
+        </h3>
+        <button type="button" onclick="closeKaengModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs">ปิด</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          id="kaengWinBtn"
+          type="button"
+          onclick="setKaengOutcome('win')"
+          class="py-3 rounded-2xl font-extrabold text-sm border transition"
+        >
+          แคงชนะ
+        </button>
+        <button
+          id="kaengLoseBtn"
+          type="button"
+          onclick="setKaengOutcome('lose')"
+          class="py-3 rounded-2xl font-extrabold text-sm border transition"
+        >
+          แคงแพ้
+        </button>
+      </div>
+
+      <div id="kaengLosePicker" class="hidden space-y-2">
+        <label class="block text-xs font-bold text-rose-200">แพ้ใครในวง?</label>
+        <button
+          id="kaengOpponentPickerBtn"
+          type="button"
+          onclick="openChoicePicker('kaengOpponent')"
+          class="w-full rounded-2xl bg-slate-950 border border-rose-400/40 hover:border-rose-300 px-3.5 py-2.5 text-sm font-bold text-white flex items-center justify-between transition active:scale-95"
+        >
+          <span id="kaengOpponentPickerLabel">-</span>
+          <span class="text-rose-300 text-xs">▾</span>
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs text-slate-300">ยอดคิดตานี้ (ค่าเริ่มต้นจากตาละ)</label>
+        <input
+          id="kaengAmountInput"
+          type="number"
+          inputmode="numeric"
+          class="w-full rounded-2xl bg-slate-950 border border-white/15 px-3.5 py-2.5 text-sm font-mono font-bold text-white"
+        />
+      </div>
+
+      <button
+        type="button"
+        onclick="confirmKaeng()"
+        class="w-full py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
+      >
+        ยืนยันคิดยอดแคง
+      </button>
+    </div>
+  </div>
+
+  <!-- Got Flowed On Popup -->
+  <div id="gotFlowedModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-indigo-300/40 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">
+          โดนไหล — <span id="gotFlowedPlayerName" class="text-indigo-300">-</span>
+        </h3>
+        <button type="button" onclick="closeGotFlowedModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs">ปิด</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-bold text-indigo-200">ใครเป็นคนไหลใส่เรา?</label>
+        <button
+          id="flowSourcePickerBtn"
+          type="button"
+          onclick="openChoicePicker('flowSource')"
+          class="w-full rounded-2xl bg-slate-950 border border-indigo-400/40 hover:border-indigo-300 px-3.5 py-2.5 text-sm font-bold text-white flex items-center justify-between transition active:scale-95"
+        >
+          <span id="flowSourcePickerLabel">-</span>
+          <span class="text-indigo-300 text-xs">▾</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onclick="confirmGotFlowed()"
+        class="w-full py-3 rounded-2xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-extrabold text-sm"
+      >
+        ยืนยันคิดยอดโดนไหล
+      </button>
+    </div>
+  </div>
+
+  <!-- Choice Popup Picker Modal -->
+  <div id="choicePickerModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-slate-900 border border-emerald-400/35 p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="choicePickerTitle" class="text-base font-extrabold text-white">เลือกตัวเลือก</h3>
+        <button type="button" onclick="closeChoicePicker()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs">ปิด</button>
+      </div>
+      <div id="choicePickerList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-slate-900 border border-emerald-400/35 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">ตั้งค่าวงไพ่แคง</h3>
+        <button type="button" onclick="closeSettingsModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs">ปิด</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <label class="space-y-1">
+          <span class="text-xs text-slate-300">เล่นตาละเท่าไหร่</span>
+          <input
+            id="baseStakeInput"
+            type="number"
+            min="0"
+            class="w-full rounded-2xl bg-slate-950 border border-white/15 px-3.5 py-2.5 text-sm font-mono font-bold text-white"
+          />
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-300">ไหลเสียเท่าไหร่</span>
+          <input
+            id="flowRateInput"
+            type="number"
+            min="0"
+            class="w-full rounded-2xl bg-slate-950 border border-white/15 px-3.5 py-2.5 text-sm font-mono font-bold text-white"
+          />
+        </label>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-200">รายชื่อสมาชิกในวง</span>
+          <button
+            type="button"
+            onclick="addSettingsPlayer()"
+            class="px-3 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 text-xs font-bold"
+          >
+            + เพิ่มคน
+          </button>
+        </div>
+        <div id="settingsPlayersList" class="space-y-2 max-h-56 overflow-y-auto"></div>
+      </div>
+
+      <button
+        type="button"
+        onclick="saveSettings()"
+        class="w-full py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm"
+      >
+        บันทึกการตั้งค่า
+      </button>
+    </div>
+  </div>
+
+  <!-- Arrange Seats & Members Modal -->
+  <div id="arrangeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-slate-900 border border-emerald-400/35 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">จัดที่นั่งรอบวง</h3>
+          <p class="text-xs text-slate-300">เลือกคนลงแต่ละที่นั่ง เพิ่ม/ลบ/เปลี่ยนชื่อสมาชิก หรือเลื่อนทวน/ตามเข็ม</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onclick="addArrangeMember()"
+            class="px-3 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 text-xs font-bold"
+          >
+            + เพิ่มคน
+          </button>
+          <button type="button" onclick="closeArrangeModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs">ปิด</button>
+        </div>
+      </div>
+
+      <div id="arrangeSeatRows" class="space-y-2 max-h-72 overflow-y-auto"></div>
+
+      <button
+        type="button"
+        onclick="applyArrangeSeats()"
+        class="w-full py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm"
+      >
+        บันทึกผังที่นั่ง
+      </button>
+    </div>
+  </div>
+
+  <!-- Reset Totals Modal -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-slate-900 border border-rose-400/35 p-5 space-y-4 shadow-2xl">
+      <h3 class="text-lg font-extrabold text-white">ล้างยอดรวมทั้งหมด?</h3>
+      <p class="text-xs text-slate-300">ยอดรวมของทุกคนจะกลับเป็น 0 และลบประวัติย้อนกลับ</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="closeResetModal()" class="py-2.5 rounded-2xl bg-slate-800 text-slate-200 text-sm font-bold">ยกเลิก</button>
+        <button type="button" onclick="confirmResetTotals()" class="py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white text-sm font-bold">ยืนยันล้าง</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'thai_kaeng_circle_v1';
+
+    const state = {
+      baseStake: 5,
+      flowRate: 5,
+      players: [
+        { id: 'p1', name: '', total: 0 },
+        { id: 'p2', name: '', total: 0 },
+      ],
+      activeIds: ['p1', 'p2'],
+      mySeatId: 'p1',
+      leftNeighborId: 'p2',
+      rightNeighborId: 'p2',
+      history: [], // Array of { deltas: { [id]: number }, label: string }
+    };
+
+    let kaengOutcome = 'win';
+    let settingsDraftPlayers = [];
+    let swapModeActive = false;
+    let swapFirstPlayerId = null;
+    let arrangeDraftSeats = [];
+    let pendingRemovePlayerId = null;
+    let choicePickerMode = null;
+    let selectedKaengOpponentId = null;
+    let selectedFlowSourceId = null;
+
+    function encodeStateToHash() {
+      try {
+        const payload = {
+          s: state.baseStake,
+          f: state.flowRate,
+          my: state.mySeatId,
+          ln: state.leftNeighborId,
+          rn: state.rightNeighborId,
+          a: getActivePlayers().map((p) => p.id),
+          p: state.players.map((p) => [p.id, p.name, p.total]),
+        };
+        const json = JSON.stringify(payload);
+        const b64 = btoa(unescape(encodeURIComponent(json)))
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '');
+        window.history.replaceState(null, '', `#state=${b64}`);
+      } catch (_) {}
+    }
+
+    function decodeStateFromHash() {
+      try {
+        const h = window.location.hash || '';
+        const match = h.match(/state=([A-Za-z0-9\-_]+)/);
+        if (!match) return false;
+        let b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const json = decodeURIComponent(escape(atob(b64)));
+        const data = JSON.parse(json);
+        if (!Array.isArray(data.p) || data.p.length < 2) return false;
+
+        state.baseStake = Number(data.s) >= 0 ? Number(data.s) : 5;
+        state.flowRate = Number(data.f) >= 0 ? Number(data.f) : 5;
+        state.players = data.p.map((row, idx) => ({
+          id: String(row[0] || `p${idx + 1}`),
+          name: String(row[1] ?? ''),
+          total: Number(row[2]) || 0,
+        }));
+        normalizeActiveIds(Array.isArray(data.a) ? data.a : null);
+        const active = getActivePlayers();
+        state.mySeatId = active.some((p) => p.id === data.my) ? data.my : active[0].id;
+        state.leftNeighborId = active.some((p) => p.id === data.ln && p.id !== data.my)
+          ? data.ln
+          : getDefaultLeftNeighbor(state.mySeatId);
+        state.rightNeighborId = active.some((p) => p.id === data.rn && p.id !== data.my)
+          ? data.rn
+          : getDefaultRightNeighbor(state.mySeatId);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function normalizeActiveIds(candidateIds) {
+      const validIds = new Set(state.players.map((p) => p.id));
+      let next = Array.isArray(candidateIds)
+        ? candidateIds.filter((id, i, arr) => validIds.has(id) && arr.indexOf(id) === i)
+        : [];
+      if (next.length < 2) {
+        next = state.players.map((p) => p.id);
+      }
+      state.activeIds = next;
+    }
+
+    function getActivePlayers() {
+      const activeSet = new Set(state.activeIds);
+      const active = state.players.filter((p) => activeSet.has(p.id));
+      return active.length >= 2 ? active : state.players;
+    }
+
+    function getDefaultLeftNeighbor(seatId) {
+      const circle = getActivePlayers();
+      const idx = circle.findIndex((p) => p.id === seatId);
+      if (idx === -1 || circle.length < 2) return circle[0]?.id || '';
+      return circle[(idx + 1) % circle.length].id;
+    }
+
+    function getDefaultRightNeighbor(seatId) {
+      const circle = getActivePlayers();
+      const idx = circle.findIndex((p) => p.id === seatId);
+      if (idx === -1 || circle.length < 2) return circle[0]?.id || '';
+      return circle[(idx - 1 + circle.length) % circle.length].id;
+    }
+
+    function getRightNeighbor(seatId) {
+      const circle = getActivePlayers();
+      if (circle.length < 2) return null;
+      if (seatId === state.mySeatId && state.rightNeighborId && circle.some((p) => p.id === state.rightNeighborId && p.id !== seatId)) {
+        return state.rightNeighborId;
+      }
+      const idx = circle.findIndex((p) => p.id === seatId);
+      if (idx === -1) return null;
+      const rightIdx = (idx - 1 + circle.length) % circle.length;
+      const candidate = circle[rightIdx];
+      if (!candidate || candidate.id === seatId) return null;
+      return candidate.id;
+    }
+
+    function switchLeftRightNeighbors() {
+      const circle = getActivePlayers();
+      if (circle.length < 2) {
+        showToast('ต้องมีคนในวงอย่างน้อย 2 คน');
+        return;
+      }
+      const me = state.mySeatId;
+      const leftId = state.leftNeighborId;
+      const rightId = getRightNeighbor(me);
+      if (!leftId || !rightId || leftId === rightId) {
+        showToast('ไม่สามารถสวิตซ้าย-ขวาได้ในตอนนี้');
+        return;
+      }
+
+      const activeSet = new Set(circle.map((p) => p.id));
+      const nextCircle = circle.map((p) => {
+        if (p.id === leftId) return circle.find((x) => x.id === rightId) || p;
+        if (p.id === rightId) return circle.find((x) => x.id === leftId) || p;
+        return p;
+      });
+      let cIdx = 0;
+      state.players = state.players.map((p) => (activeSet.has(p.id) ? nextCircle[cIdx++] : p));
+      state.activeIds = nextCircle.map((p) => p.id);
+      state.leftNeighborId = rightId;
+      state.rightNeighborId = leftId;
+      persistState();
+      renderAll();
+      showToast(`สวิตซ้าย-ขวาแล้ว: ซ้ายเราคือ ${getPlayerName(state.leftNeighborId)} • ขวาเราคือ ${getPlayerName(state.rightNeighborId)}`);
+    }
+
+    function toggleMemberInCircle(playerId) {
+      const current = new Set(getActivePlayers().map((p) => p.id));
+      if (current.has(playerId)) {
+        if (current.size <= 2) {
+          showToast('ต้องมีคนในวงอย่างน้อย 2 คน');
+          return;
+        }
+        current.delete(playerId);
+        showToast(`เอา ${getPlayerName(playerId)} ออกจากวงชั่วคราว (ยอดยังอยู่)`);
+      } else {
+        current.add(playerId);
+        showToast(`ดึง ${getPlayerName(playerId)} เข้าวงแล้ว`);
+      }
+      state.activeIds = state.players.map((p) => p.id).filter((id) => current.has(id));
+      const circle = getActivePlayers();
+      if (!circle.some((p) => p.id === state.mySeatId)) {
+        state.mySeatId = circle[0].id;
+      }
+      if (!circle.some((p) => p.id === state.leftNeighborId) || state.leftNeighborId === state.mySeatId) {
+        state.leftNeighborId = getDefaultLeftNeighbor(state.mySeatId);
+      }
+      if (!circle.some((p) => p.id === state.rightNeighborId) || state.rightNeighborId === state.mySeatId) {
+        state.rightNeighborId = getDefaultRightNeighbor(state.mySeatId);
+      }
+      if (swapFirstPlayerId && !circle.some((p) => p.id === swapFirstPlayerId)) {
+        swapFirstPlayerId = null;
+      }
+      persistState();
+      renderAll();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          baseStake: state.baseStake,
+          flowRate: state.flowRate,
+          players: state.players,
+          activeIds: state.activeIds,
+          mySeatId: state.mySeatId,
+          leftNeighborId: state.leftNeighborId,
+          rightNeighborId: state.rightNeighborId,
+          history: state.history.slice(-25),
+        }));
+      } catch (_) {}
+      encodeStateToHash();
+    }
+
+    function loadState() {
+      const loadedFromHash = decodeStateFromHash();
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (!loadedFromHash && raw && Array.isArray(raw.players) && raw.players.length >= 2) {
+          state.baseStake = Number(raw.baseStake) >= 0 ? Number(raw.baseStake) : 5;
+          state.flowRate = Number(raw.flowRate) >= 0 ? Number(raw.flowRate) : 5;
+          state.players = raw.players.map((p, idx) => ({
+            id: p.id || `p${idx + 1}`,
+            name: String(p.name ?? ''),
+            total: Number(p.total) || 0,
+          }));
+          normalizeActiveIds(raw.activeIds);
+          const circle = getActivePlayers();
+          state.mySeatId = circle.some((p) => p.id === raw.mySeatId)
+            ? raw.mySeatId
+            : circle[0].id;
+          state.leftNeighborId = circle.some((p) => p.id === raw.leftNeighborId && p.id !== state.mySeatId)
+            ? raw.leftNeighborId
+            : getDefaultLeftNeighbor(state.mySeatId);
+          state.rightNeighborId = circle.some((p) => p.id === raw.rightNeighborId && p.id !== state.mySeatId)
+            ? raw.rightNeighborId
+            : getDefaultRightNeighbor(state.mySeatId);
+          state.history = Array.isArray(raw.history) ? raw.history : [];
+        }
+      } catch (_) {}
+      normalizeActiveIds(state.activeIds);
+      encodeStateToHash();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function applyDeltas(deltas, label) {
+      const applied = {};
+      state.players.forEach((p) => {
+        const d = Number(deltas[p.id]) || 0;
+        p.total += d;
+        applied[p.id] = d;
+      });
+      state.history.push({ deltas: applied, label });
+      persistState();
+      renderAll();
+      showToast(label);
+    }
+
+    function undoLastAction() {
+      const last = state.history.pop();
+      if (!last) return;
+      state.players.forEach((p) => {
+        p.total -= Number(last.deltas[p.id]) || 0;
+      });
+      persistState();
+      renderAll();
+      showToast(`ย้อนกลับ: ${last.label}`);
+    }
+
+    function setMySeat(id) {
+      state.mySeatId = id;
+      if (state.leftNeighborId === id) {
+        state.leftNeighborId = getDefaultLeftNeighbor(id);
+      }
+      if (state.rightNeighborId === id) {
+        state.rightNeighborId = getDefaultRightNeighbor(id);
+      }
+      persistState();
+      renderAll();
+    }
+
+    function setLeftNeighbor(id) {
+      state.leftNeighborId = id;
+      persistState();
+      renderAll();
+    }
+
+    function setRightNeighbor(id) {
+      state.rightNeighborId = id;
+      persistState();
+      renderAll();
+    }
+
+    function rotateSeats() {
+      const circle = getActivePlayers();
+      if (circle.length < 2) return;
+      const activeSet = new Set(circle.map((p) => p.id));
+      const last = circle.pop();
+      circle.unshift(last);
+      let cIdx = 0;
+      state.players = state.players.map((p) => (activeSet.has(p.id) ? circle[cIdx++] : p));
+      state.activeIds = circle.map((p) => p.id);
+      state.leftNeighborId = getDefaultLeftNeighbor(state.mySeatId);
+      state.rightNeighborId = getDefaultRightNeighbor(state.mySeatId);
+      persistState();
+      renderAll();
+      showToast('หมุนผังที่นั่งแล้ว');
+    }
+
+    function toggleSwapMode() {
+      swapModeActive = !swapModeActive;
+      swapFirstPlayerId = null;
+      const btn = document.getElementById('swapModeBtn');
+      const banner = document.getElementById('swapModeBanner');
+      if (swapModeActive) {
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 border border-amber-300 transition';
+        banner.classList.remove('hidden');
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-300/35 transition';
+        banner.classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function handleSeatCardTap(playerId) {
+      if (!swapModeActive) {
+        setMySeat(playerId);
+        return;
+      }
+      if (!swapFirstPlayerId) {
+        swapFirstPlayerId = playerId;
+        showToast(`เลือก ${getPlayerName(playerId)} แล้ว แตะอีกคนเพื่อสลับ`);
+        renderAll();
+        return;
+      }
+      if (swapFirstPlayerId === playerId) {
+        swapFirstPlayerId = null;
+        renderAll();
+        return;
+      }
+      const idxA = state.players.findIndex((p) => p.id === swapFirstPlayerId);
+      const idxB = state.players.findIndex((p) => p.id === playerId);
+      if (idxA !== -1 && idxB !== -1) {
+        const tmp = state.players[idxA];
+        state.players[idxA] = state.players[idxB];
+        state.players[idxB] = tmp;
+        state.leftNeighborId = getDefaultLeftNeighbor(state.mySeatId);
+        state.rightNeighborId = getDefaultRightNeighbor(state.mySeatId);
+        persistState();
+        showToast(`สลับที่นั่ง ${tmp.name} กับ ${state.players[idxA].name} แล้ว`);
+      }
+      swapFirstPlayerId = null;
+      swapModeActive = false;
+      document.getElementById('swapModeBtn').className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-300/35 transition';
+      document.getElementById('swapModeBanner').classList.add('hidden');
+      renderAll();
+    }
+
+    function openArrangeModal() {
+      arrangeDraftSeats = state.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        total: Number(p.total) || 0,
+      }));
+      renderArrangeRows();
+      const modal = document.getElementById('arrangeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeArrangeModal() {
+      pendingRemovePlayerId = null;
+      const modal = document.getElementById('arrangeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function shiftArrangeSeat(seatIdx, delta) {
+      const len = arrangeDraftSeats.length;
+      if (len < 2) return;
+      const targetIdx = (seatIdx + delta + len) % len;
+      const tmp = arrangeDraftSeats[seatIdx];
+      arrangeDraftSeats[seatIdx] = arrangeDraftSeats[targetIdx];
+      arrangeDraftSeats[targetIdx] = tmp;
+      renderArrangeRows();
+    }
+
+    function assignArrangeSeat(seatIdx, newPlayerId) {
+      const oldIdx = arrangeDraftSeats.findIndex((p) => p.id === newPlayerId);
+      if (oldIdx === -1 || oldIdx === seatIdx) return;
+      const tmp = arrangeDraftSeats[seatIdx];
+      arrangeDraftSeats[seatIdx] = arrangeDraftSeats[oldIdx];
+      arrangeDraftSeats[oldIdx] = tmp;
+      renderArrangeRows();
+    }
+
+    function addArrangeMember() {
+      const nextNum = arrangeDraftSeats.length + 1;
+      arrangeDraftSeats.push({
+        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: `สมาชิก ${nextNum}`,
+        total: 0,
+      });
+      renderArrangeRows();
+      showToast('เพิ่มสมาชิกใหม่ในผังแล้ว (ยอดเริ่มต้น 0)');
+    }
+
+    function renameArrangeMember(seatIdx, newName) {
+      if (!arrangeDraftSeats[seatIdx]) return;
+      arrangeDraftSeats[seatIdx].name = newName;
+    }
+
+    function removeArrangeMember(seatIdx) {
+      if (arrangeDraftSeats.length <= 2) {
+        showToast('ต้องมีสมาชิกอย่างน้อย 2 คนในวง');
+        return;
+      }
+      const target = arrangeDraftSeats[seatIdx];
+      if (!target) return;
+      if (pendingRemovePlayerId !== target.id) {
+        pendingRemovePlayerId = target.id;
+        renderArrangeRows();
+        showToast(`กด "ยืนยันลบ" อีกครั้งเพื่อเอา ${target.name} ออกจากวง`);
+        return;
+      }
+      arrangeDraftSeats.splice(seatIdx, 1);
+      pendingRemovePlayerId = null;
+      renderArrangeRows();
+      showToast(`นำ ${target.name} ออกจากวงแล้ว`);
+    }
+
+    function renderArrangeRows() {
+      const container = document.getElementById('arrangeSeatRows');
+      container.innerHTML = '';
+      arrangeDraftSeats.forEach((seatPlayer, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-2xl bg-slate-950/90 border border-white/10 p-2.5';
+
+        const label = document.createElement('span');
+        label.className = 'text-xs font-bold text-emerald-300 w-16 shrink-0';
+        label.textContent = `ที่นั่ง ${idx + 1}`;
+        row.appendChild(label);
+
+        const sel = document.createElement('select');
+        sel.className = 'w-28 sm:w-32 rounded-xl bg-slate-900 border border-white/15 px-2.5 py-2 text-xs font-bold text-white shrink-0';
+        arrangeDraftSeats.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name || 'ไม่ระบุชื่อ';
+          if (p.id === seatPlayer.id) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.onchange = (e) => assignArrangeSeat(idx, e.target.value);
+        row.appendChild(sel);
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = seatPlayer.name;
+        nameInput.placeholder = 'ชื่อสมาชิก';
+        nameInput.className = 'flex-1 min-w-[110px] rounded-xl bg-slate-900 border border-white/15 px-3 py-2 text-sm text-white';
+        nameInput.oninput = (e) => renameArrangeMember(idx, e.target.value);
+        row.appendChild(nameInput);
+
+        const leftBtn = document.createElement('button');
+        leftBtn.type = 'button';
+        leftBtn.textContent = '◀';
+        leftBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold';
+        leftBtn.onclick = () => shiftArrangeSeat(idx, -1);
+        row.appendChild(leftBtn);
+
+        const rightBtn = document.createElement('button');
+        rightBtn.type = 'button';
+        rightBtn.textContent = '▶';
+        rightBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold';
+        rightBtn.onclick = () => shiftArrangeSeat(idx, 1);
+        row.appendChild(rightBtn);
+
+        const isConfirming = pendingRemovePlayerId === seatPlayer.id;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = isConfirming ? 'ยืนยันลบ' : 'ลบ';
+        delBtn.disabled = arrangeDraftSeats.length <= 2;
+        delBtn.className = `px-2.5 py-2 rounded-xl text-xs font-bold disabled:opacity-30 ${
+          isConfirming
+            ? 'bg-rose-500 text-white'
+            : 'bg-rose-950/80 hover:bg-rose-900 text-rose-200'
+        }`;
+        delBtn.onclick = () => removeArrangeMember(idx);
+        row.appendChild(delBtn);
+
+        container.appendChild(row);
+      });
+    }
+
+    function applyArrangeSeats() {
+      if (arrangeDraftSeats.length < 2) {
+        showToast('ต้องมีสมาชิกอย่างน้อย 2 คน');
+        return;
+      }
+      const existingMap = new Map(state.players.map((p) => [p.id, p]));
+      const nextPlayers = arrangeDraftSeats.map((draft, idx) => {
+        const existing = existingMap.get(draft.id);
+        return {
+          id: draft.id,
+          name: (draft.name || '').trim() || `คนที่ ${idx + 1}`,
+          total: existing ? Number(existing.total) || 0 : Number(draft.total) || 0,
+        };
+      });
+
+      const activeIds = new Set(nextPlayers.map((p) => p.id));
+      const prevActiveSet = new Set(state.activeIds);
+      const existingIdSet = new Set(existingMap.keys());
+      state.players = nextPlayers;
+      state.activeIds = nextPlayers
+        .filter((p) => !existingIdSet.has(p.id) || prevActiveSet.has(p.id))
+        .map((p) => p.id);
+      if (state.activeIds.length < 2) {
+        state.activeIds = nextPlayers.map((p) => p.id);
+      }
+
+      if (!activeIds.has(state.mySeatId)) {
+        state.mySeatId = state.players[0].id;
+      }
+      if (!activeIds.has(state.leftNeighborId) || state.leftNeighborId === state.mySeatId) {
+        state.leftNeighborId = getDefaultLeftNeighbor(state.mySeatId);
+      }
+      if (!activeIds.has(state.rightNeighborId) || state.rightNeighborId === state.mySeatId) {
+        state.rightNeighborId = getDefaultRightNeighbor(state.mySeatId);
+      }
+      if (swapFirstPlayerId && !activeIds.has(swapFirstPlayerId)) {
+        swapFirstPlayerId = null;
+      }
+
+      // Prune deleted member deltas from history safely
+      state.history = state.history.map((entry) => {
+        const cleanedDeltas = {};
+        state.players.forEach((p) => {
+          cleanedDeltas[p.id] = Number(entry.deltas?.[p.id]) || 0;
+        });
+        return { deltas: cleanedDeltas, label: entry.label };
+      });
+
+      pendingRemovePlayerId = null;
+      persistState();
+      closeArrangeModal();
+      renderAll();
+      showToast('อัปเดตสมาชิกและผังที่นั่งเรียบร้อย');
+    }
+
+    function quickAdjust(amount) {
+      applyDeltas({ [state.mySeatId]: amount }, `${getPlayerName(state.mySeatId)} ${amount >= 0 ? '+' : ''}${amount}`);
+    }
+
+    function applyManualDelta() {
+      const input = document.getElementById('manualDeltaInput');
+      const val = Number(input.value);
+      if (!Number.isFinite(val) || input.value.trim() === '') return;
+      applyDeltas({ [state.mySeatId]: val }, `${getPlayerName(state.mySeatId)} ${val >= 0 ? '+' : ''}${val}`);
+      input.value = '';
+    }
+
+    // ไหล: +flowRate ให้คนกด และ -flowRate ให้คนซ้ายเรา (คนโดนไหล)
+    function triggerFlow() {
+      const me = state.mySeatId;
+      const target = state.leftNeighborId;
+      if (!target || target === me) {
+        showToast('กรุณาเลือกซ้ายมือเราก่อน');
+        return;
+      }
+      const rate = Number(state.flowRate) || 0;
+      applyDeltas(
+        { [me]: rate, [target]: -rate },
+        `${getPlayerName(me)} ไหล ${getPlayerName(target)} (+${rate} / -${rate})`
+      );
+    }
+
+    // โดนไหล popup
+    function openGotFlowedModal() {
+      const me = state.mySeatId;
+      const circle = getActivePlayers();
+      document.getElementById('gotFlowedPlayerName').textContent = getPlayerName(me);
+      const candidates = circle.filter((p) => p.id !== me);
+      selectedFlowSourceId = candidates.some((p) => p.id === state.leftNeighborId)
+        ? state.leftNeighborId
+        : (candidates[0]?.id || null);
+      document.getElementById('flowSourcePickerLabel').textContent = getPlayerName(selectedFlowSourceId);
+      const modal = document.getElementById('gotFlowedModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGotFlowedModal() {
+      const modal = document.getElementById('gotFlowedModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // โดนไหล: -flowRate ให้คนกด และ +flowRate ให้คนขวาเรา (คนไหลใส่เรา)
+    function triggerGotFlowed() {
+      const me = state.mySeatId;
+      const sourceId = getRightNeighbor(me);
+      if (!sourceId || sourceId === me) {
+        showToast('ไม่พบคนขวามือในวง');
+        return;
+      }
+      const rate = Number(state.flowRate) || 0;
+      applyDeltas(
+        { [me]: -rate, [sourceId]: rate },
+        `${getPlayerName(me)} โดนไหลจาก ${getPlayerName(sourceId)} (-${rate} / +${rate})`
+      );
+    }
+
+    // แคง popup
+    function openKaengModal() {
+      const me = state.mySeatId;
+      const circle = getActivePlayers();
+      document.getElementById('kaengPlayerName').textContent = getPlayerName(me);
+      document.getElementById('kaengAmountInput').value = String(state.baseStake);
+
+      const candidates = circle.filter((p) => p.id !== me);
+      selectedKaengOpponentId = candidates[0]?.id || null;
+      document.getElementById('kaengOpponentPickerLabel').textContent = getPlayerName(selectedKaengOpponentId);
+
+      setKaengOutcome('win');
+      const modal = document.getElementById('kaengModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeKaengModal() {
+      const modal = document.getElementById('kaengModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setKaengOutcome(outcome) {
+      kaengOutcome = outcome;
+      const winBtn = document.getElementById('kaengWinBtn');
+      const loseBtn = document.getElementById('kaengLoseBtn');
+      const picker = document.getElementById('kaengLosePicker');
+
+      if (outcome === 'win') {
+        winBtn.className = 'py-3 rounded-2xl font-extrabold text-sm border bg-emerald-400 text-slate-950 border-emerald-300';
+        loseBtn.className = 'py-3 rounded-2xl font-extrabold text-sm border bg-slate-950 text-slate-300 border-white/15';
+        picker.classList.add('hidden');
+      } else {
+        loseBtn.className = 'py-3 rounded-2xl font-extrabold text-sm border bg-rose-500 text-white border-rose-300';
+        winBtn.className = 'py-3 rounded-2xl font-extrabold text-sm border bg-slate-950 text-slate-300 border-white/15';
+        picker.classList.remove('hidden');
+      }
+    }
+
+    function confirmKaeng() {
+      const me = state.mySeatId;
+      const circle = getActivePlayers();
+      const amt = Math.abs(Number(document.getElementById('kaengAmountInput').value) || 0);
+      const deltas = {};
+
+      if (kaengOutcome === 'win') {
+        const others = circle.filter((p) => p.id !== me);
+        const totalWin = amt * others.length;
+        deltas[me] = totalWin;
+        others.forEach((p) => {
+          deltas[p.id] = -amt;
+        });
+        closeKaengModal();
+        applyDeltas(deltas, `${getPlayerName(me)} แคงชนะ (+${totalWin})`);
+      } else {
+        const oppId = selectedKaengOpponentId;
+        deltas[me] = -amt;
+        if (oppId && oppId !== me) {
+          deltas[oppId] = amt;
+        }
+        closeKaengModal();
+        applyDeltas(deltas, `${getPlayerName(me)} แคงแพ้ ${getPlayerName(oppId)} (-${amt})`);
+      }
+    }
+
+    function openChoicePicker(mode) {
+      choicePickerMode = mode;
+      const circle = getActivePlayers();
+      const me = state.mySeatId;
+      const titleEl = document.getElementById('choicePickerTitle');
+      const listEl = document.getElementById('choicePickerList');
+      listEl.innerHTML = '';
+
+      let items = [];
+      let currentId = null;
+
+      if (mode === 'mySeat') {
+        titleEl.textContent = 'เลือกที่นั่งของเรา';
+        items = state.players;
+        currentId = state.mySeatId;
+      } else if (mode === 'leftNeighbor') {
+        titleEl.textContent = 'ซ้ายมือเราคือใคร (ล็อก)';
+        items = state.players.filter((p) => p.id !== me);
+        currentId = state.leftNeighborId;
+      } else if (mode === 'rightNeighbor') {
+        titleEl.textContent = 'ขวามือเราคือใคร (ล็อก)';
+        items = state.players.filter((p) => p.id !== me);
+        currentId = state.rightNeighborId;
+      } else if (mode === 'kaengOpponent') {
+        titleEl.textContent = 'แคงแพ้ใครในวง?';
+        items = state.players.filter((p) => p.id !== me);
+        currentId = selectedKaengOpponentId;
+      } else if (mode === 'flowSource') {
+        titleEl.textContent = 'ใครเป็นคนไหลใส่เรา?';
+        items = state.players.filter((p) => p.id !== me);
+        currentId = selectedFlowSourceId;
+      }
+
+      items.forEach((p) => {
+        const active = p.id === currentId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectChoicePickerOption(p.id);
+        btn.className = `w-full px-4 py-3 rounded-2xl border text-left font-bold text-sm flex items-center justify-between transition active:scale-95 ${
+          active
+            ? 'bg-emerald-400/20 border-emerald-300 text-emerald-200'
+            : 'bg-slate-950/85 border-white/10 text-white hover:border-white/25'
+        }`;
+        btn.innerHTML = `
+          <span>${escapeHtml(p.name)}</span>
+          <span class="text-xs font-extrabold">${active ? '✓ เลือกอยู่' : ''}</span>
+        `;
+        listEl.appendChild(btn);
+      });
+
+      const modal = document.getElementById('choicePickerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeChoicePicker() {
+      choicePickerMode = null;
+      const modal = document.getElementById('choicePickerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectChoicePickerOption(playerId) {
+      const mode = choicePickerMode;
+      closeChoicePicker();
+      if (mode === 'mySeat') {
+        setMySeat(playerId);
+      } else if (mode === 'leftNeighbor') {
+        setLeftNeighbor(playerId);
+      } else if (mode === 'rightNeighbor') {
+        setRightNeighbor(playerId);
+      } else if (mode === 'kaengOpponent') {
+        selectedKaengOpponentId = playerId;
+        document.getElementById('kaengOpponentPickerLabel').textContent = getPlayerName(playerId);
+      } else if (mode === 'flowSource') {
+        selectedFlowSourceId = playerId;
+        document.getElementById('flowSourcePickerLabel').textContent = getPlayerName(playerId);
+      }
+    }
+
+    // Settings Modal
+    function openSettingsModal() {
+      document.getElementById('baseStakeInput').value = String(state.baseStake);
+      document.getElementById('flowRateInput').value = String(state.flowRate);
+      settingsDraftPlayers = state.players.map((p) => ({ ...p }));
+      renderSettingsPlayers();
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderSettingsPlayers() {
+      const list = document.getElementById('settingsPlayersList');
+      list.innerHTML = '';
+      settingsDraftPlayers.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+        row.innerHTML = `
+          <span class="text-xs font-mono text-slate-400 w-5">${idx + 1}.</span>
+          <input
+            type="text"
+            value="${escapeHtml(p.name)}"
+            oninput="settingsDraftPlayers[${idx}].name = this.value"
+            class="flex-1 rounded-xl bg-slate-950 border border-white/15 px-3 py-2 text-sm text-white"
+          />
+          <button
+            type="button"
+            onclick="removeSettingsPlayer(${idx})"
+            ${settingsDraftPlayers.length <= 2 ? 'disabled' : ''}
+            class="px-2.5 py-2 rounded-xl bg-rose-950/80 text-rose-200 text-xs disabled:opacity-30"
+          >
+            ลบ
+          </button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function addSettingsPlayer() {
+      settingsDraftPlayers.push({
+        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        name: `ผู้เล่น ${settingsDraftPlayers.length + 1}`,
+        total: 0,
+      });
+      renderSettingsPlayers();
+    }
+
+    function removeSettingsPlayer(idx) {
+      if (settingsDraftPlayers.length <= 2) return;
+      settingsDraftPlayers.splice(idx, 1);
+      renderSettingsPlayers();
+    }
+
+    function saveSettings() {
+      state.baseStake = Math.max(0, Number(document.getElementById('baseStakeInput').value) || 0);
+      state.flowRate = Math.max(0, Number(document.getElementById('flowRateInput').value) || 0);
+      const existingIdSet = new Set(state.players.map((p) => p.id));
+      const prevActiveSet = new Set(state.activeIds);
+      state.players = settingsDraftPlayers.map((p, i) => ({
+        id: p.id,
+        name: (p.name || '').trim() || `คนที่ ${i + 1}`,
+        total: Number(p.total) || 0,
+      }));
+      state.activeIds = state.players
+        .filter((p) => !existingIdSet.has(p.id) || prevActiveSet.has(p.id))
+        .map((p) => p.id);
+      if (state.activeIds.length < 2) {
+        state.activeIds = state.players.map((p) => p.id);
+      }
+      if (!state.players.some((p) => p.id === state.mySeatId)) {
+        state.mySeatId = state.players[0].id;
+      }
+      if (!state.players.some((p) => p.id === state.leftNeighborId) || state.leftNeighborId === state.mySeatId) {
+        state.leftNeighborId = getDefaultLeftNeighbor(state.mySeatId);
+      }
+      if (!state.players.some((p) => p.id === state.rightNeighborId) || state.rightNeighborId === state.mySeatId) {
+        state.rightNeighborId = getDefaultRightNeighbor(state.mySeatId);
+      }
+      persistState();
+      closeSettingsModal();
+      renderAll();
+      showToast('บันทึกการตั้งค่าวงแล้ว');
+    }
+
+    // Reset Modal
+    function openResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetTotals() {
+      state.players.forEach((p) => { p.total = 0; });
+      state.history = [];
+      persistState();
+      closeResetModal();
+      renderAll();
+      showToast('ล้างยอดรวมเป็น 0 แล้ว');
+    }
+
+    function copyCircleLink() {
+      encodeStateToHash();
+      const url = window.location.href;
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('คัดลอกลิงก์วงแล้ว ส่งให้เพื่อนเข้าได้เลย');
+      } catch (_) {
+        showToast('คัดลอกลิงก์ไม่สำเร็จ');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function getPlayerName(id) {
+      const p = state.players.find((x) => x.id === id);
+      if (!p) return '-';
+      const idx = state.players.indexOf(p);
+      return (p.name || '').trim() || `คนที่ ${idx + 1}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      document.getElementById('stakeBadge').textContent = `ตาละ ${state.baseStake} • ไหล ${state.flowRate}`;
+      document.getElementById('undoBtn').disabled = state.history.length === 0;
+
+      const circle = getActivePlayers();
+      const activeSet = new Set(circle.map((p) => p.id));
+
+      // Member circle picker (select who is currently seated in the circle)
+      document.getElementById('activeCircleCount').textContent = `อยู่ในวง ${circle.length} / ${state.players.length} คน`;
+      const picker = document.getElementById('circleMemberPicker');
+      picker.innerHTML = '';
+      state.players.forEach((p) => {
+        const inCircle = activeSet.has(p.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleMemberInCircle(p.id);
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+          inCircle
+            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+            : 'bg-slate-900/70 text-slate-500 border-white/10 line-through'
+        }`;
+        btn.textContent = `${inCircle ? '✓' : '+'} ${p.name}`;
+        picker.appendChild(btn);
+      });
+
+      // Seat picker labels (active circle only)
+      document.getElementById('mySeatPickerLabel').textContent = getPlayerName(state.mySeatId);
+      document.getElementById('leftNeighborPickerLabel').textContent = getPlayerName(state.leftNeighborId);
+      document.getElementById('rightNeighborPickerLabel').textContent = getPlayerName(getRightNeighbor(state.mySeatId) || state.rightNeighborId);
+
+      // Seat ring chips
+      const ring = document.getElementById('seatRingChips');
+      ring.innerHTML = '';
+      circle.forEach((p, idx) => {
+        const isMe = p.id === state.mySeatId;
+        const isLeft = p.id === state.leftNeighborId;
+        const isRight = p.id === getRightNeighbor(state.mySeatId);
+        const isSwapPicked = swapModeActive && swapFirstPlayerId === p.id;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.onclick = () => handleSeatCardTap(p.id);
+        chip.className = `px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+          isSwapPicked
+            ? 'bg-amber-400 text-slate-950 border-amber-200 ring-2 ring-amber-300/60'
+            : isMe
+              ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+              : isLeft
+                ? 'bg-amber-400/20 text-amber-200 border-amber-300/50'
+                : isRight
+                  ? 'bg-indigo-400/20 text-indigo-200 border-indigo-300/50'
+                  : 'bg-slate-900 text-slate-300 border-white/10'
+        }`;
+        chip.textContent = `ที่นั่ง ${idx + 1}: ${p.name}${isMe ? ' (เรา)' : isLeft ? ' (ซ้ายเรา)' : isRight ? ' (ขวาเรา)' : ''}`;
+        ring.appendChild(chip);
+      });
+
+      // Totals-only board
+      const board = document.getElementById('totalsBoard');
+      board.innerHTML = '';
+
+      // Ranked scoreboard summary strip (all members, totals only)
+      const summaryStrip = document.getElementById('scoreSummaryStrip');
+      const ranked = [...state.players].sort((a, b) => b.total - a.total);
+      const topScore = ranked[0]?.total ?? 0;
+      summaryStrip.innerHTML = ranked
+        .map((p, rIdx) => {
+          const gap = p.total - topScore;
+          const medal = rIdx === 0 ? '👑' : `#${rIdx + 1}`;
+          const totalText = p.total >= 0 ? `+${p.total}` : `${p.total}`;
+          const seated = activeSet.has(p.id);
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/85 border ${seated ? 'border-white/10' : 'border-white/5 opacity-60'} font-mono tabular-nums">
+              <span class="text-amber-300 font-bold">${medal}</span>
+              <span class="font-sans font-bold text-white">${escapeHtml(p.name)}</span>
+              <span class="${p.total >= 0 ? 'text-emerald-300' : 'text-rose-300'} font-extrabold">${totalText}</span>
+              ${gap < 0 ? `<span class="text-slate-400 text-[11px]">(${gap})</span>` : ''}
+            </span>
+          `;
+        })
+        .join('');
+
+      circle.forEach((p, idx) => {
+        const isMe = p.id === state.mySeatId;
+        const isLeft = p.id === state.leftNeighborId;
+        const isRight = p.id === getRightNeighbor(state.mySeatId);
+        const isSwapPicked = swapModeActive && swapFirstPlayerId === p.id;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => handleSeatCardTap(p.id);
+        card.className = `rounded-2xl p-4 border text-left transition ${
+          isSwapPicked
+            ? 'bg-amber-950/80 border-amber-300 ring-2 ring-amber-300/50'
+            : isMe
+              ? 'bg-emerald-950/80 border-emerald-300 ring-2 ring-emerald-300/30'
+              : 'bg-slate-900/80 border-white/10 hover:border-white/25'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-extrabold text-sm text-white truncate">ที่นั่ง ${idx + 1} • ${escapeHtml(p.name)}</span>
+            ${isSwapPicked ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">สลับ</span>' : isMe ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200">เรา</span>' : isLeft ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200">ซ้ายเรา</span>' : isRight ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-400/20 text-indigo-200">ขวาเรา</span>' : ''}
+          </div>
+          <div class="mt-2 text-3xl font-mono font-extrabold tabular-nums ${p.total >= 0 ? 'text-white' : 'text-rose-300'}">
+            ${p.total >= 0 ? `+${p.total}` : p.total}
+          </div>
+        `;
+        board.appendChild(card);
+      });
+
+      const myName = getPlayerName(state.mySeatId);
+      const leftName = getPlayerName(state.leftNeighborId);
+      const rightId = getRightNeighbor(state.mySeatId);
+      const rightName = rightId ? getPlayerName(rightId) : '-';
+      document.getElementById('activeSeatHint').textContent = swapModeActive ? 'แตะ 2 การ์ดเพื่อสลับที่นั่ง' : 'แตะการ์ดเพื่อสลับคนกด';
+      document.getElementById('actionTargetName').textContent = myName;
+      document.getElementById('actionNeighborSub').textContent = `ไหล → ${leftName} • โดนไหล ← ${rightName} (${state.flowRate})`;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
